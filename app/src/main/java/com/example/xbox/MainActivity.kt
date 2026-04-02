@@ -1,14 +1,19 @@
 package com.example.xbox
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.content.pm.ActivityInfo
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
@@ -26,7 +31,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Force landscape even when device orientation lock is enabled
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -73,7 +77,51 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             userAgentString = DESKTOP_USER_AGENT
         }
+        webView.setBackgroundColor(Color.BLACK)
         webView.webViewClient = WebViewClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            private var customView: View? = null
+            private var customViewCallback: CustomViewCallback? = null
+
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                customView?.let {
+                    onHideCustomView()
+                    return
+                }
+                customView = view
+                customViewCallback = callback
+                view.setBackgroundColor(Color.BLACK)
+                (window.decorView as FrameLayout).addView(view, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+                webView.visibility = View.GONE
+                hideSystemBars()
+            }
+
+            override fun onHideCustomView() {
+                customView?.let { view ->
+                    (window.decorView as FrameLayout).removeView(view)
+                    customView = null
+                }
+                customViewCallback?.onCustomViewHidden()
+                customViewCallback = null
+                webView.visibility = View.VISIBLE
+                hideSystemBars()
+            }
+
+            override fun getDefaultVideoPoster(): Bitmap {
+                return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply {
+                    eraseColor(Color.BLACK)
+                }
+            }
+
+            override fun getVideoLoadingProgressView(): View {
+                return View(this@MainActivity).apply {
+                    setBackgroundColor(Color.BLACK)
+                }
+            }
+        }
     }
 
     override fun onResume() {
